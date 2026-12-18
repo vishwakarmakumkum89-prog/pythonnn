@@ -1,5 +1,16 @@
+# ------------------------
+# 1. IMPORT LIBRARIES
+# ------------------------
 
-# 1. LOAD DATASET
+import os
+import pandas as pd
+import plotly.express as px
+
+from dash import Dash, html, dcc, Input, Output
+
+
+# ------------------------
+# 2. LOAD DATASET
 # ------------------------
 
 url = "https://raw.githubusercontent.com/Coding-with-Adam/Dash-by-Plotly/master/Other/Monterrey/airbnb.csv"
@@ -10,29 +21,50 @@ print("Data Loaded Successfully")
 print("Shape:", df.shape)
 print("Columns:", df.columns.tolist())
 
+
 # ------------------------
-# 2. DATA CLEANING
+# 3. DATA CLEANING
 # ------------------------
 
-required_columns = ['latitude', 'longitude', 'price', 'minimum_nights']
+required_columns = [
+    'latitude',
+    'longitude',
+    'price',
+    'minimum_nights'
+]
 
-missing = [c for c in required_columns if c not in df.columns]
+missing = [
+    col for col in required_columns
+    if col not in df.columns
+]
 
 if missing:
-    raise ValueError(f"Missing Column in Dataset: {missing}")
+    raise ValueError(
+        f"Missing Columns in Dataset: {missing}"
+    )
 
 for col in required_columns:
+
     if col == 'price':
         df[col] = pd.to_numeric(
-            df[col].astype(str).str.replace(r'[^\d.]', '', regex=True),
+            df[col].astype(str).str.replace(
+                r'[^\d.]',
+                '',
+                regex=True
+            ),
             errors='coerce'
         )
+
     else:
-        df[col] = pd.to_numeric(df[col], errors='coerce')
+        df[col] = pd.to_numeric(
+            df[col],
+            errors='coerce'
+        )
 
 df = df.dropna(subset=required_columns)
 
-# Remove invalid Geographic Locations
+# Remove invalid geographic coordinates
+
 df = df[
     df['latitude'].between(-90, 90) &
     df['longitude'].between(-180, 180)
@@ -42,18 +74,42 @@ print("Clean Dataset:", df.shape)
 print(df.head())
 
 if df.empty:
-    raise ValueError("No Valid Record Found in Dataset")
+    raise ValueError(
+        "No Valid Records Found in Dataset"
+    )
+
 
 # ------------------------
-# 3. CREATE DASH APP
+# 4. CREATE DASH APP
 # ------------------------
 
 app = Dash(__name__)
 
+# Calculate slider values
+
+max_price = max(
+    1000,
+    int(df['price'].max())
+)
+
+initial_max_price = min(
+    2500,
+    max_price
+)
+
+
+# ------------------------
+# 5. APP LAYOUT
+# ------------------------
+
 app.layout = html.Div([
+
     html.H1(
         "Airbnb Listings - Monterrey",
-        style={'textAlign': 'center'}
+        style={
+            'textAlign': 'center',
+            'color': '#FF5A5F'
+        }
     ),
 
     html.H3("Select Minimum Nights"),
@@ -64,7 +120,10 @@ app.layout = html.Div([
         max=30,
         step=1,
         value=3,
-        marks={i: str(i) for i in range(1, 31, 5)}
+        marks={
+            i: str(i)
+            for i in range(1, 31, 5)
+        }
     ),
 
     html.Br(),
@@ -74,8 +133,8 @@ app.layout = html.Div([
     dcc.RangeSlider(
         id='price-slider',
         min=0,
-        max=max(1000, int(df['price'].max())),
-        value=[0, min(2500, max(1000, int(df['price'].max())))],
+        max=max_price,
+        value=[0, initial_max_price],
         step=100,
         marks=None,
         tooltip={
@@ -86,16 +145,30 @@ app.layout = html.Div([
 
     html.Br(),
 
-    html.Div(id='count'),
+    html.Div(
+        id='count',
+        style={
+            'fontSize': '20px',
+            'fontWeight': 'bold',
+            'marginBottom': '20px'
+        }
+    ),
 
     dcc.Graph(
         id='airbnb-map',
-        style={'height': '700px'}
+        style={
+            'height': '700px'
+        }
     )
-], style={'padding': '30px'})
+
+], style={
+    'padding': '30px',
+    'fontFamily': 'Arial, sans-serif'
+})
+
 
 # ------------------------
-# 4. CALLBACK
+# 6. CALLBACK FUNCTION
 # ------------------------
 
 @app.callback(
@@ -104,7 +177,10 @@ app.layout = html.Div([
     Input('night-slider', 'value'),
     Input('price-slider', 'value')
 )
+
 def update_graph(nights, price_range):
+
+    # Filter dataset
 
     dff = df[
         (df['minimum_nights'] >= nights) &
@@ -114,7 +190,10 @@ def update_graph(nights, price_range):
 
     print("Filtered Rows:", len(dff))
 
+    # Handle empty dataset
+
     if dff.empty:
+
         fig = px.scatter_geo(
             title="No Listings Found. Change Filters"
         )
@@ -123,20 +202,30 @@ def update_graph(nights, price_range):
 
         return fig, "No Records Found"
 
+    # Create geographic map
+
     fig = px.scatter_geo(
         dff,
         lat="latitude",
         lon="longitude",
         color="price",
-        hover_name="name" if "name" in dff.columns else None,
-        hover_data=["minimum_nights", "room_type"]
-        if "room_type" in dff.columns
-        else ["minimum_nights"],
+        hover_name=(
+            "name"
+            if "name" in dff.columns
+            else None
+        ),
+        hover_data=(
+            ["minimum_nights", "room_type"]
+            if "room_type" in dff.columns
+            else ["minimum_nights"]
+        ),
         color_continuous_scale="Sunset",
         projection="mercator",
         title="Airbnb Property Locations",
         height=700
     )
+
+    # Improve map appearance
 
     fig.update_geos(
         fitbounds="locations",
@@ -147,14 +236,32 @@ def update_graph(nights, price_range):
     )
 
     fig.update_layout(
-        margin=dict(l=10, r=10, t=50, b=10)
+        margin=dict(
+            l=10,
+            r=10,
+            t=50,
+            b=10
+        )
     )
 
-    return fig, f"Total Listings Displayed: {len(dff)}"
+    return (
+        fig,
+        f"Total Listings Displayed: {len(dff)}"
+    )
+
 
 # ------------------------
-# 5. RUN APP
+# 7. RUN APPLICATION
 # ------------------------
 
 if __name__ == "__main__":
-    app.run(debug=True, port=8006)
+
+    port = int(
+        os.environ.get("PORT", 8006)
+    )
+
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=False
+    )
